@@ -1,0 +1,33 @@
+name: Android
+on: [push, pull_request]
+
+permissions:
+  contents: read
+
+jobs:
+  debug:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Montar debug e executar testes JVM e lint
+        run: sh gradlew --no-daemon :domain:test :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Verificar o conteúdo do APK de depuração
+        shell: bash
+        run: |
+          set -euo pipefail
+          dir=$(mktemp -d)
+          unzip -q app/build/outputs/apk/debug/app-debug.apk -d "$dir"
+          if find "$dir" -type f \( -name '.env' -o -name '*.jks' -o -name '*.keystore' -o -name '*.p12' -o -name '*.pem' -o -name 'signing.properties' -o -name 'remote-identities.json' -o -name 'oculos.pcm' \) -print -quit | grep -q .; then
+            echo 'O APK contém material de configuração, assinatura ou teste.'
+            exit 1
+          fi
+          for dex in "$dir"/classes*.dex; do strings -a "$dex" > "$dex.txt"; done
+          strings -a "$dir/resources.arsc" > "$dir/resources-utf8.txt"
+          strings -a -el "$dir/resources.arsc" > "$dir/resources-utf16.txt"
+          docker run --rm -v "$dir:/scan:ro" ghcr.io/gitleaks/gitleaks:v8.24.3 dir --redact --no-banner /scan

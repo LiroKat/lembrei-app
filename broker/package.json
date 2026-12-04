@@ -1,0 +1,1 @@
+{"name":"lembrei-broker","private":true,"type":"module","scripts":{"test":"node --test","start":"node server.mjs"},"engines":{"node":">=22"}}
